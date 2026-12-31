@@ -8,9 +8,13 @@ if not exist .git git init -q && git symbolic-ref HEAD refs/heads/main && git re
 git fetch -q origin || goto fail
 git rev-parse --verify -q origin/main >nul && git reset -q origin/main
 git add --ignore-removal .
-git diff --cached --quiet || git commit -q -m "Actualizacion %date% %time%" || goto fail
+git diff --cached --quiet && goto nothing
+git commit -q -m "Actualizacion %date% %time%" || goto fail
 git push -u origin main || goto fail
 echo Listo, la actualizacion ya esta en GitHub.
+goto end
+:nothing
+echo No hay cambios para subir.
 goto end
 :nogit
 echo Instala Git desde https://git-scm.com/download/win y volve a abrir este archivo.

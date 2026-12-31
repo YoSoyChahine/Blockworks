@@ -10,7 +10,7 @@ exports.layout=(title,body,me,t)=>`<!doctype html><html lang="es"><head><meta ch
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} | Blockworks</title>
 <link rel="stylesheet" href="/style.css"><script src="/app.js"></script></head><body>
 <header><a class="logo" href="/">Blockworks</a><nav>
-<button type="button" id="theme">Cambiar tema</button>
+<button type="button" id="theme" title="Cambiar tema">Cambiar tema</button>
 ${me?`<a href="/cuenta">Mi perfil</a>${me.role!=='user'?'<a href="/admin">Admin</a>':''}<form method="post" action="/salir">${csrf(t)}<button>Salir</button></form>`:'<a href="/entrar">Entrar</a><a class="btn" href="/registro">Crear perfil</a>'}
 </nav></header><main>${body}</main>
 <footer><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cookies">Cookies</a><p>No afiliado a Mojang ni a Microsoft.</p></footer>
@@ -22,13 +22,16 @@ exports.home=({users,q,role,verified,page,more})=>`<section class="hero"><h1>Enc
 <p>Portfolios de builders, programadores, modeladores, animadores y voces para Minecraft.</p></section>
 <form class="filters">${input('Buscar usuario','q',q)}<label>Especialidad<select name="rol"><option value="">Todas</option>${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select></label>
 ${check('verificados','1','Solo verificados',verified)}<button class="btn">Buscar</button></form>
+<nav class="chips" aria-label="Especialidades">${['',...ROLES].map(x=>`<a href="/?${e(new URLSearchParams({q,rol:x,verificados:verified?1:''}))}" ${x===role?'aria-current="true"':''}>${e(x||'Todas')}</a>`).join('')}</nav>
 <div class="grid">${users.map(u=>`<a class="card" href="/u/${u.username}"><div class="cover">${img(u.works.find(w=>w.image))}</div>
-<h2>${e(u.username)}</h2>${badges(u)}<p>${e(u.roles.join(', '))}</p><small>${u.available?'Disponible':'Sin cupos'}${u.price?' · '+e(u.price):''}</small></a>`).join('')||'<p>No hay perfiles con esos filtros. <a href="/registro">Creá el tuyo</a>.</p>'}</div>
+<div class="body"><div class="who"><span class="avatar" aria-hidden="true">${e(u.username[0])}</span><h2>${e(u.username)}</h2></div>
+<div>${badges(u)}</div><p class="roles">${e(u.roles.join(', '))}</p>${u.bio?`<p class="clamp">${e(u.bio)}</p>`:''}
+<div class="meta"><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span>${u.price?`<b>${e(u.price)}</b>`:''}</div></div></a>`).join('')||'<p>No hay perfiles con esos filtros. <a href="/registro">Creá el tuyo</a>.</p>'}</div>
 ${more?`<p><a href="?${new URLSearchParams({q,rol:role,verificados:verified?1:'',p:page+1})}">Ver más</a></p>`:''}`;
 
-exports.profile=({token},u)=>`<section><h1>${e(u.username)}</h1>${badges(u)}<p>${e(u.roles.join(', '))}</p>
-<p class="bio">${e(u.bio)}</p><p>${u.available?'Disponible':'Sin cupos'}${u.price?' · '+e(u.price):''}</p>${u.discord?`<p>Discord: <b>${e(u.discord)}</b></p>`:''}</section>
-<div class="grid">${u.works.map(w=>`<article class="card"><div class="cover">${img(w)}</div><h2>${e(w.title)}</h2>${w.link?`<a href="${e(w.link)}" rel="noopener noreferrer nofollow ugc" target="_blank">Ver trabajo</a>`:''}</article>`).join('')}</div>
+exports.profile=({token},u)=>`<section class="profile"><span class="avatar" aria-hidden="true">${e(u.username[0])}</span><h1>${e(u.username)}</h1>${badges(u)}<p>${e(u.roles.join(', '))}</p>
+<p class="bio">${e(u.bio)}</p><p><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span>${u.price?' · '+e(u.price):''}</p>${u.discord?`<p>Discord: <b>${e(u.discord)}</b></p>`:''}</section>
+<div class="grid">${u.works.map(w=>`<article class="card"><div class="cover">${img(w)}</div><div class="body"><h2>${e(w.title)}</h2>${w.link?`<a href="${e(w.link)}" rel="noopener noreferrer nofollow ugc" target="_blank">Ver trabajo</a>`:''}</div></article>`).join('')}</div>
 <details class="narrow"><summary>Reportar perfil</summary><form method="post" action="/u/${u.username}/reportar">${csrf(token)}<label>Motivo<textarea name="reason" maxlength="500" required></textarea></label><button>Enviar reporte</button></form></details>`;
 
 exports.authForm=({token},reg)=>`<form class="narrow" method="post">${csrf(token)}<h1>${reg?'Crear cuenta':'Entrar'}</h1>
