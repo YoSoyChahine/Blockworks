@@ -1,9 +1,12 @@
-const { ROLES, BADGES }=require('./models');
+const { ROLES, BADGES, ACCENTS }=require('./models');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const csrf=t=>`<input type="hidden" name="_csrf" value="${t()}">`;
 const badges=u=>u.badges.filter(k=>BADGES[k]).map(k=>`<span class="badge ${k}">${BADGES[k]}</span>`).join('');
 const check=(name,value,label,on)=>`<label class="check"><input type="checkbox" name="${name}" value="${e(value)}" ${on?'checked':''}> ${e(label)}</label>`;
 const input=(label,name,value='',extra='')=>`<label>${label}<input name="${name}" value="${e(value)}" ${extra}></label>`;
+const av=u=>u.avatar?`<img class="avatar" src="${e(u.avatar)}" alt="">`:`<span class="avatar" aria-hidden="true">${e(u.username[0])}</span>`;
+const state=u=>`<span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span>`;
+const ext=(href,label)=>href?`<a class="btn ghost" href="${e(href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${label}</a>`:'';
 const img=w=>w?.image?`<img src="${e(w.image)}" alt="${e(w.title)}" loading="lazy">`:'';
 
 exports.layout=(title,body,me,t)=>`<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -18,28 +21,33 @@ ${me?`<a href="/cuenta">Mi perfil</a>${me.role!=='user'?'<a href="/admin">Admin<
 
 exports.message=m=>`<section class="narrow"><p>${e(m)}</p><a href="/">Volver al inicio</a></section>`;
 
-exports.home=({users,q,role,verified,page,more})=>`<section class="hero"><div class="inner">
+exports.home=({users,total,q,role,verified,free,sort,page,more})=>{
+const qs=o=>e(new URLSearchParams({q,rol:role,verificados:verified?1:'',disponibles:free?1:'',orden:sort,...o}));
+const active=q||role||verified||free;
+return `<section class="hero"><div class="inner">
 <div class="switch"><a class="on" href="#explorar">Buscar talento</a><a href="/cuenta">Ofrecer servicios</a></div>
-<h1>El talento detrás de los grandes servidores</h1>
-<p>Explorá portfolios de builders, programadores, modeladores, animadores y actores de voz para Minecraft.</p>
-<form class="search" action="/#explorar"><input name="q" value="${e(q)}" placeholder="Buscar por nombre de usuario" aria-label="Buscar usuario">
+<h1>Tu servidor merece el mejor equipo</h1>
+<p>Encontrá builders, programadores, modeladores, artistas y voces para Minecraft. Mirá sus trabajos y contactalos directo.</p>
+<form class="search" action="/#explorar"><input name="q" value="${e(q)}" placeholder="Probá “spawn”, “plugins” o un usuario" aria-label="Buscar">
 <select name="rol" aria-label="Especialidad"><option value="">Todas las especialidades</option>${ROLES.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select>
-${check('verificados','1','Verificados',verified)}<button class="btn">Buscar</button></form></div></section>
-<div class="heading" id="explorar"><h2>${q||role||verified?'Resultados':'Perfiles recientes'}</h2></div>
-<nav class="chips" aria-label="Especialidades">${['',...ROLES].map(x=>`<a href="/?${e(new URLSearchParams({q,rol:x,verificados:verified?1:''}))}#explorar" ${x===role?'aria-current="true"':''}>${e(x||'Todas')}</a>`).join('')}</nav>
-<div class="grid">${users.map(u=>`<a class="card" href="/u/${u.username}"><div class="cover">${img(u.works.find(w=>w.image))}</div>
-<div class="body"><div class="who"><span class="avatar" aria-hidden="true">${e(u.username[0])}</span><h3>${e(u.username)}</h3></div>
-<div>${badges(u)}</div><p class="roles">${e(u.roles.join(', '))}</p>${u.bio?`<p class="clamp">${e(u.bio)}</p>`:''}
-<div class="meta"><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span>${u.price?`<b>${e(u.price)}</b>`:''}</div></div></a>`).join('')||'<div class="empty"><h3>Sin resultados</h3><p>Probá con otros filtros o <a href="/registro">publicá tu perfil</a>.</p></div>'}</div>
-${more?`<p class="more"><a class="btn" href="?${e(new URLSearchParams({q,rol:role,verificados:verified?1:'',p:page+1}))}#explorar">Ver más perfiles</a></p>`:''}
+<select name="orden" aria-label="Orden">${[['','Más nuevos'],['actualizados','Actualizados'],['nombre','Nombre A–Z']].map(([k,l])=>`<option value="${k}" ${k===sort?'selected':''}>${l}</option>`).join('')}</select>
+${check('verificados','1','Verificados',verified)}${check('disponibles','1','Disponibles',free)}<button class="btn">Buscar</button></form></div></section>
+<div class="heading" id="explorar"><h2>${active?'Resultados':'Talento destacado por explorar'}</h2><small>${total} ${total===1?'perfil':'perfiles'}${active?' · <a href="/#explorar">Limpiar filtros</a>':''}</small></div>
+<nav class="chips" aria-label="Especialidades">${['',...ROLES].map(x=>`<a href="/?${qs({rol:x})}#explorar" ${x===role?'aria-current="true"':''}>${x||'Todas'}</a>`).join('')}</nav>
+<div class="grid">${users.map(u=>`<a class="card ac-${e(u.accent||'piedra')}" href="/u/${u.username}"><div class="cover">${img(u.works.find(w=>w.image)||{image:u.banner,title:''})}</div>
+<div class="body"><div class="who">${av(u)}<div><h3>${e(u.username)}</h3><small>${e(u.headline||u.roles[0])}</small></div></div>
+<div>${badges(u)}</div><p class="roles">${e(u.roles.slice(0,3).join(' · '))}</p><div class="meta">${state(u)}${u.price?`<b>${e(u.price)}</b>`:''}</div></div></a>`).join('')||'<div class="empty"><h3>No encontramos a nadie así</h3><p>Probá con menos filtros o <a href="/registro">sé el primero en publicar</a>.</p></div>'}</div>
+${more?`<p class="more"><a class="btn" href="/?${qs({p:page+1})}#explorar">Página siguiente</a></p>`:''}
 <div class="heading"><h2 id="como">Cómo funciona</h2></div>
-<ol class="steps"><li><h3>Creá tu cuenta</h3><p>Registrate y verificá tu email.</p></li><li><h3>Armá tu portfolio</h3><p>Sumá tus especialidades y hasta seis trabajos.</p></li><li><h3>Recibí propuestas</h3><p>Quien busque tu perfil puede contactarte por Discord.</p></li></ol>
-<section class="cta"><div><h2>Mostrá lo que construís</h2><p>Creá tu portfolio gratis y compartilo con un enlace.</p></div><a class="btn" href="/cuenta">Publicar portfolio</a></section>`;
+<ol class="steps"><li><h3>Creá tu cuenta</h3><p>Es gratis. Solo tenés que verificar tu email.</p></li><li><h3>Hacé tuyo el perfil</h3><p>Elegí color, foto y portada, y mostrá hasta seis trabajos.</p></li><li><h3>Conseguí proyectos</h3><p>Quien te encuentre te escribe directo por Discord. Sin comisiones.</p></li></ol>
+<section class="cta"><div><h2>¿Creás para Minecraft?</h2><p>Juntá tus mejores trabajos en un solo enlace.</p></div><a class="btn" href="/cuenta">Crear mi portfolio</a></section>`};
 
-exports.profile=({token},u)=>`<section class="profile"><div class="panel intro"><span class="avatar" aria-hidden="true">${e(u.username[0])}</span><h1>${e(u.username)}</h1><div>${badges(u)}</div><p class="roles">${e(u.roles.join(', '))}</p><p class="bio">${e(u.bio)}</p></div>
-<aside class="panel"><p><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span></p>${u.price?`<p><small>Precio orientativo</small><br><b>${e(u.price)}</b></p>`:''}${u.discord?`<p><small>Discord</small><br><b>${e(u.discord)}</b></p>`:''}</aside></section>
+exports.profile=({token},u)=>`<div class="ac-${e(u.accent||'piedra')}"><section class="banner">${u.banner?`<img src="${e(u.banner)}" alt="">`:''}</section>
+<section class="profile"><div class="intro">${av(u)}<h1>${e(u.username)}</h1>${u.headline?`<p class="headline">${e(u.headline)}</p>`:''}<div>${badges(u)}</div>
+<div class="tags">${u.roles.map(r=>`<span>${e(r)}</span>`).join('')}</div><p class="bio">${e(u.bio)}</p></div>
+<aside class="panel"><p>${state(u)}</p>${[['Precio orientativo',u.price],['Discord',u.discord],['Idiomas',u.langs]].filter(x=>x[1]).map(([k,x])=>`<p><small>${k}</small><br><b>${e(x)}</b></p>`).join('')}${ext(u.website,'Sitio web')}${ext(u.youtube,'YouTube')}</aside></section>
 <div class="heading"><h2>Trabajos</h2></div>
-<div class="grid">${u.works.map(w=>`<article class="card"><div class="cover">${img(w)}</div><div class="body"><h3>${e(w.title)}</h3>${w.link?`<a href="${e(w.link)}" rel="noopener noreferrer nofollow ugc" target="_blank">Ver trabajo</a>`:''}</div></article>`).join('')||'<div class="empty"><p>Todavía no hay trabajos publicados.</p></div>'}</div>
+<div class="grid wide">${u.works.map(w=>`<article class="card"><div class="cover">${img(w)}</div><div class="body"><h3>${e(w.title)}</h3>${w.desc?`<p>${e(w.desc)}</p>`:''}${w.link?`<a href="${e(w.link)}" rel="noopener noreferrer nofollow ugc" target="_blank">Ver trabajo</a>`:''}</div></article>`).join('')||'<div class="empty"><p>Todavía no hay trabajos publicados.</p></div>'}</div></div>
 <details class="narrow"><summary>Reportar perfil</summary><form method="post" action="/u/${u.username}/reportar">${csrf(token)}<label>Motivo<textarea name="reason" maxlength="500" required></textarea></label><button>Enviar reporte</button></form></details>`;
 
 exports.authForm=({token},reg)=>`<form class="narrow" method="post">${csrf(token)}<h1>${reg?'Crear cuenta':'Entrar'}</h1><p><small>${reg?'Publicá tu portfolio de forma gratuita.':'Accedé para editar tu portfolio.'}</small></p>
@@ -48,17 +56,22 @@ ${input('Contraseña','password','',`type="password" required ${reg?'minlength="
 ${reg?'<label class="check"><input type="checkbox" name="accept" required> Tengo 13 años o más (si soy menor, con permiso de un adulto) y acepto los <a href="/terminos">Términos</a> y la <a href="/privacidad">Privacidad</a></label>':''}
 <button class="btn">${reg?'Crear cuenta':'Entrar'}</button>${reg?'':'<p><a href="/olvide">Olvidé mi contraseña</a></p>'}</form>`;
 
-exports.account=({me,token})=>`<div class="account"><div class="top"><span class="avatar" aria-hidden="true">${e(me.username[0])}</span><div><h1>Mi perfil</h1><small>${e(me.username)}</small></div><a class="btn ghost" href="/seguridad">Seguridad</a></div>
+exports.account=({me,token})=>{
+const link=(l,n,x)=>input(l,n,x,'type="url" placeholder="https://"');
+return `<div class="account ac-${e(me.accent||'piedra')}"><div class="top">${av(me)}<div><h1>Editar perfil</h1><small>${e(me.username)}</small></div>${me.verified?`<a class="btn ghost" href="/u/${me.username}">Ver perfil</a>`:''}<a class="btn ghost" href="/seguridad">Seguridad</a></div>
 ${me.verified?'':'<p class="notice">Verificá tu email para que tu perfil sea público.</p>'}
 <form method="post">${csrf(token)}
-<section class="panel"><h2>Información</h2><fieldset class="pick"><legend>Especialidades</legend>${ROLES.map(r=>check('roles',r,r,me.roles.includes(r))).join('')}</fieldset>
-<label>Sobre vos<textarea name="bio" maxlength="600" placeholder="Tu experiencia y el tipo de proyectos que buscás">${e(me.bio)}</textarea></label>
-<div class="two">${input('Usuario de Discord','discord',me.discord)}${input('Precio orientativo','price',me.price,'placeholder="Desde USD 10"')}</div>
+<section class="panel"><h2>Apariencia</h2><fieldset class="swatches"><legend>Color de tu perfil</legend>${ACCENTS.map(a=>`<label class="check ac-${a}"><input type="radio" name="accent" value="${a}" ${a===(me.accent||'piedra')?'checked':''}> ${a}</label>`).join('')}</fieldset>
+<div class="two">${link('Foto de perfil (URL)','avatar',me.avatar)}${link('Portada, ideal 1600×500 (URL)','banner',me.banner)}</div></section>
+<section class="panel"><h2>Sobre vos</h2>${input('Título profesional','headline',me.headline,'maxlength="80" placeholder="Builder de spawns medievales"')}
+<fieldset class="pick"><legend>Especialidades</legend>${ROLES.map(r=>check('roles',r,r,me.roles.includes(r))).join('')}</fieldset>
+<label>Presentación<textarea name="bio" maxlength="600" placeholder="Qué hacés, tu experiencia y qué proyectos buscás">${e(me.bio)}</textarea></label>
+<div class="two">${input('Idiomas','langs',me.langs,'placeholder="Español, inglés"')}${input('Precio orientativo','price',me.price,'placeholder="Desde USD 10"')}${input('Usuario de Discord','discord',me.discord)}${link('Sitio web','website',me.website)}${link('YouTube','youtube',me.youtube)}</div>
 ${check('available','1','Disponible para trabajos',me.available)}</section>
-<section class="panel"><h2>Portfolio</h2><div class="works">${[0,1,2,3,4,5].map(i=>{const w=me.works[i]||{};return `<fieldset><legend>Trabajo ${i+1}</legend>${input('Título','title'+i,w.title)}${input('Imagen (URL https)','image'+i,w.image,'type="url"')}${input('Enlace (URL https)','link'+i,w.link,'type="url"')}</fieldset>`}).join('')}</div></section>
+<section class="panel"><h2>Portfolio</h2><div class="works">${[0,1,2,3,4,5].map(i=>{const w=me.works[i]||{};return `<fieldset><legend>Trabajo ${i+1}</legend>${input('Título','title'+i,w.title)}${input('Descripción corta','desc'+i,w.desc,'maxlength="140"')}${link('Imagen','image'+i,w.image)}${link('Enlace','link'+i,w.link)}</fieldset>`}).join('')}</div></section>
 <div class="save"><button class="btn">Guardar cambios</button></div></form>
 <section class="panel"><h2>Tus datos</h2><p><a href="/cuenta/datos">Descargar mis datos</a></p>
-<form method="post" action="/cuenta/eliminar" data-confirm="¿Eliminar tu cuenta para siempre?">${csrf(token)}${input('Contraseña','password','','type="password" required')}<button class="danger">Eliminar cuenta</button></form></section></div>`;
+<form method="post" action="/cuenta/eliminar" data-confirm="¿Eliminar tu cuenta para siempre?">${csrf(token)}${input('Contraseña','password','','type="password" required')}<button class="danger">Eliminar cuenta</button></form></section></div>`};
 
 exports.admin=({me,token},{users,reports,logs,total,q})=>{
 const act=(u,a,label)=>`<button name="action" value="${a}" class="${a==='delete'?'danger':''}">${label}</button>`;

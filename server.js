@@ -1,7 +1,7 @@
 const express=require('express'), mongoose=require('mongoose'), session=require('express-session'),
   MongoStore=require('connect-mongo'), bcrypt=require('bcryptjs'), helmet=require('helmet'),
   limit=require('express-rate-limit'), crypto=require('crypto');
-const { User, Report, Log, ROLES, BADGES }=require('./models'), V=require('./views'), A=require('./auth');
+const { User, Report, Log, ROLES, BADGES, ACCENTS }=require('./models'), V=require('./views'), A=require('./auth');
 const { MONGODB_URI, SESSION_SECRET, ADMIN_USER, ADMIN_PASSWORD, NODE_ENV, PORT=3000 }=process.env;
 if(!MONGODB_URI || !SESSION_SECRET || SESSION_SECRET.length<32) throw new Error('Falta MONGODB_URI o SESSION_SECRET (32+ caracteres)');
 
@@ -42,14 +42,19 @@ const auth=(req,res,next)=>req.me?next():res.redirect('/entrar');
 const staff=(req,res,next)=>['admin','owner'].includes(req.me?.role)?(req.me.tfaOn?next():res.redirect('/2fa')):res.fail(404,'Página no encontrada.');
 A.routes(app,{w,s,rate,auth});
 app.get('/',w(async(req,res)=>{
-  const q=s(req.query.q,30), role=ROLES.includes(req.query.rol)?req.query.rol:'', verified=req.query.verificados==='1';
+  const q=s(req.query.q,40), role=ROLES.includes(req.query.rol)?req.query.rol:'', verified=req.query.verificados==='1',
+    free=req.query.disponibles==='1', sort=['nombre','actualizados'].includes(req.query.orden)?req.query.orden:'';
   const page=Math.min(Math.max(parseInt(req.query.p)||1,1),500);
   const filter={suspended:false,verified:true,'roles.0':{$exists:true}};
   if(role) filter.roles=role;
   if(verified) filter.badges='verificado';
-  if(q) filter.username=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
-  const users=await User.find(filter).sort({createdAt:-1}).skip((page-1)*24).limit(25);
-  res.page('Developers de Minecraft',()=>V.home({users:users.slice(0,24),q,role,verified,page,more:users.length>24}));
+  if(free) filter.available=true;
+  const words=q.split(/\s+/).filter(Boolean).slice(0,4);
+  if(words.length) filter.$and=words.map(x=>{const r=new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
+    return {$or:['username','headline','bio','roles','langs','works.title'].map(f=>({[f]:r}))}});
+  const order={nombre:{username:1},actualizados:{updatedAt:-1}}[sort]||{createdAt:-1};
+  const [users,total]=await Promise.all([User.find(filter).sort(order).skip((page-1)*24).limit(24),User.countDocuments(filter)]);
+  res.page('Developers de Minecraft',()=>V.home({users,total,q,role,verified,free,sort,page,more:page*24<total}));
 }));
 
 app.get('/registro',(req,res)=>res.page('Crear cuenta',c=>V.authForm(c,true)));
@@ -86,8 +91,9 @@ app.get('/cuenta',auth,(req,res)=>res.page('Mi perfil',c=>V.account(c)));
 app.post('/cuenta',auth,w(async(req,res)=>{
   const b=req.body, me=req.me;
   me.roles=[].concat(b.roles||[]).filter(r=>ROLES.includes(r));
-  Object.assign(me,{bio:s(b.bio,600),discord:s(b.discord,40),price:s(b.price,40),available:!!b.available});
-  me.works=[0,1,2,3,4,5].map(i=>({title:s(b['title'+i],60),image:url(b['image'+i]),link:url(b['link'+i])})).filter(x=>x.title);
+  Object.assign(me,{headline:s(b.headline,80),avatar:url(b.avatar),banner:url(b.banner),website:url(b.website),youtube:url(b.youtube),langs:s(b.langs,60),
+    accent:ACCENTS.includes(b.accent)?b.accent:'piedra',bio:s(b.bio,600),discord:s(b.discord,40),price:s(b.price,40),available:!!b.available});
+  me.works=[0,1,2,3,4,5].map(i=>({title:s(b['title'+i],60),desc:s(b['desc'+i],140),image:url(b['image'+i]),link:url(b['link'+i])})).filter(x=>x.title);
   await me.save(); res.redirect(me.verified?'/u/'+me.username:'/seguridad');
 }));
 app.get('/cuenta/datos',auth,(req,res)=>{
@@ -115,7 +121,7 @@ app.post('/admin/u/:id',staff,w(async(req,res)=>{
   if(!t || !(owner ? (t.role!=='owner'||action==='badges') : t.role==='user')) return res.fail(403,'No tenés permiso sobre esa cuenta.');
   if(action==='badges') t.badges=[].concat(req.body.badges||[]).filter(k=>Object.hasOwn(BADGES,k));
   else if(action==='suspend') t.suspended=!t.suspended;
-  else if(action==='works') t.works=[];
+  else if(action==='works') {t.works=[];t.avatar='';t.banner=''}
   else if(action==='role'&&owner) t.role=t.role==='admin'?'user':'admin';
   else if(action==='reset2fa'&&owner){t.tfaOn=false;t.tfa=undefined;t.recovery=[];t.sv++}
   else if(action!=='delete') return res.fail(400,'Acción no válida.');
