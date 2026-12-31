@@ -9,16 +9,17 @@ const img=w=>w?.image?`<img src="${e(w.image)}" alt="${e(w.title)}" loading="laz
 exports.layout=(title,body,me,t)=>`<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)} | Blockworks</title>
 <link rel="stylesheet" href="/style.css"><script src="/app.js"></script></head><body>
-<header><a class="logo" href="/">Blockworks</a><nav>
+<header><a class="logo" href="/">Blockworks</a><nav class="main"><a href="/#explorar">Explorar</a><a href="/#como">Cómo funciona</a><a href="/cuenta">Publicar portfolio</a></nav><nav>
 <button type="button" id="theme" title="Cambiar tema">Cambiar tema</button>
 ${me?`<a href="/cuenta">Mi perfil</a>${me.role!=='user'?'<a href="/admin">Admin</a>':''}<form method="post" action="/salir">${csrf(t)}<button>Salir</button></form>`:'<a href="/entrar">Entrar</a><a class="btn" href="/registro">Crear perfil</a>'}
 </nav></header><main>${body}</main>
-<footer><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cookies">Cookies</a><p>No afiliado a Mojang ni a Microsoft.</p></footer>
+<footer><div><b>Blockworks</b><p>Portfolios de creadores para Minecraft.</p></div><div><b>Plataforma</b><a href="/#explorar">Explorar perfiles</a><a href="/cuenta">Publicar portfolio</a></div><div><b>Legal</b><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cookies">Cookies</a></div><p class="note">No afiliado a Mojang ni a Microsoft.</p></footer>
 <div id="cookies" hidden>Usamos solo una cookie necesaria para la sesión. <a href="/cookies">Más información</a> <button type="button">Entendido</button></div></body></html>`;
 
 exports.message=m=>`<section class="narrow"><p>${e(m)}</p><a href="/">Volver al inicio</a></section>`;
 
 exports.home=({users,q,role,verified,page,more})=>`<section class="hero"><div class="inner">
+<div class="switch"><a class="on" href="#explorar">Buscar talento</a><a href="/cuenta">Ofrecer servicios</a></div>
 <h1>El talento detrás de los grandes servidores</h1>
 <p>Explorá portfolios de builders, programadores, modeladores, animadores y actores de voz para Minecraft.</p>
 <form class="search" action="/#explorar"><input name="q" value="${e(q)}" placeholder="Buscar por nombre de usuario" aria-label="Buscar usuario">
@@ -31,8 +32,9 @@ ${check('verificados','1','Verificados',verified)}<button class="btn">Buscar</bu
 <div>${badges(u)}</div><p class="roles">${e(u.roles.join(', '))}</p>${u.bio?`<p class="clamp">${e(u.bio)}</p>`:''}
 <div class="meta"><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span>${u.price?`<b>${e(u.price)}</b>`:''}</div></div></a>`).join('')||'<div class="empty"><h3>Sin resultados</h3><p>Probá con otros filtros o <a href="/registro">publicá tu perfil</a>.</p></div>'}</div>
 ${more?`<p class="more"><a class="btn" href="?${e(new URLSearchParams({q,rol:role,verificados:verified?1:'',p:page+1}))}#explorar">Ver más perfiles</a></p>`:''}
-<div class="heading"><h2>Cómo funciona</h2></div>
-<ol class="steps"><li><h3>Creá tu cuenta</h3><p>Registrate y verificá tu email.</p></li><li><h3>Armá tu portfolio</h3><p>Sumá tus especialidades y hasta seis trabajos.</p></li><li><h3>Recibí propuestas</h3><p>Quien busque tu perfil puede contactarte por Discord.</p></li></ol>`;
+<div class="heading"><h2 id="como">Cómo funciona</h2></div>
+<ol class="steps"><li><h3>Creá tu cuenta</h3><p>Registrate y verificá tu email.</p></li><li><h3>Armá tu portfolio</h3><p>Sumá tus especialidades y hasta seis trabajos.</p></li><li><h3>Recibí propuestas</h3><p>Quien busque tu perfil puede contactarte por Discord.</p></li></ol>
+<section class="cta"><div><h2>Mostrá lo que construís</h2><p>Creá tu portfolio gratis y compartilo con un enlace.</p></div><a class="btn" href="/cuenta">Publicar portfolio</a></section>`;
 
 exports.profile=({token},u)=>`<section class="profile"><div class="panel intro"><span class="avatar" aria-hidden="true">${e(u.username[0])}</span><h1>${e(u.username)}</h1><div>${badges(u)}</div><p class="roles">${e(u.roles.join(', '))}</p><p class="bio">${e(u.bio)}</p></div>
 <aside class="panel"><p><span class="status ${u.available?'on':''}">${u.available?'Disponible':'Sin cupos'}</span></p>${u.price?`<p><small>Precio orientativo</small><br><b>${e(u.price)}</b></p>`:''}${u.discord?`<p><small>Discord</small><br><b>${e(u.discord)}</b></p>`:''}</aside></section>
