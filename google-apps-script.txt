@@ -1,0 +1,7 @@
+const SECRET = 'PONE_AQUI_EL_MISMO_VALOR_DE_MAIL_SECRET';
+function doPost(e) {
+  const d = JSON.parse(e.postData.contents);
+  if (d.secret !== SECRET) return ContentService.createTextOutput('no');
+  MailApp.sendEmail({ to: d.to, subject: d.subject, body: d.text, name: 'Blockworks' });
+  return ContentService.createTextOutput('ok');
+}
